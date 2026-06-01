@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>아이들을 위한 도전! 하트 스도쿠 🧩</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 구글 폰트 (둥글둥글 귀여운 한국어 폰트 'Jua') -->
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Pretendard:wght@400;600;800&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Pretendard', sans-serif;
+            background: linear-gradient(135deg, #ffe4e6 0%, #fecdd3 50%, #f5d0fe 100%);
+            min-height: 100vh;
+        }
+        
+        .cute-font {
+            font-family: 'Jua', sans-serif;
+        }
+
+        /* 스도쿠 보드 커스텀 테두리 */
+        .sudoku-grid {
+            border: 4px solid #4c1d95; /* 깊은 보라색 두꺼운 선 */
+        }
+        
+        .sudoku-cell {
+            aspect-ratio: 1 / 1;
+            transition: all 0.15s ease-in-out;
+        }
+
+        /* 3x3 그리드 경계선 스타일링 */
+        .border-r-thick {
+            border-right: 3px solid #4c1d95 !important;
+        }
+        .border-b-thick {
+            border-bottom: 3px solid #4c1d95 !important;
+        }
+
+        /* 둥둥 떠다니는 배경 하트 애니메이션 */
+        @keyframes float-heart {
+            0% {
+                transform: translateY(100vh) scale(0) rotate(0deg);
+                opacity: 0;
+            }
+            50% {
+                opacity: 0.6;
+            }
+            100% {
+                transform: translateY(-10vh) scale(1.2) rotate(360deg);
+                opacity: 0;
+            }
+        }
+
+        .floating-heart {
+            position: fixed;
+            bottom: -50px;
+            color: rgba(244, 63, 94, 0.2);
+            pointer-events: none;
+            z-index: 0;
+            animation: float-heart 12s infinite linear;
+        }
+
+        /* 셀 안의 귀여운 포커스/선택 애니메이션 */
+        .selected-cell {
+            box-shadow: inset 0 0 0 3px #ec4899;
+            background-color: #fbcfe8 !important;
+            transform: scale(1.05);
+            z-index: 10;
+        }
+
+        /* 정답 시 터지는 하트 파티클 효과용 컨테이너 */
+        #particle-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 99;
+        }
+
+        /* 귀여운 버블 팝 효과 */
+        @keyframes pop {
+            0% { transform: scale(0.9); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+        .pop-effect {
+            animation: pop 0.2s ease-out;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-between p-4 overflow-x-hidden relative">
+
+    <!-- 배경 하트 효과 (JS로 동적 추가 예정) -->
+    <div id="bg-hearts-layer" class="absolute inset-0 overflow-hidden pointer-events-none z-0"></div>
+    
+    <!-- 파티클 레이어 -->
+    <div id="particle-container"></div>
+
+    <!-- 메인 콘텐츠 카드 -->
+    <main class="w-full max-w-md bg-white/90 backdrop-blur-md rounded-3xl shadow-2xl p-4 md:p-6 border-4 border-pink-200 z-10 flex flex-col gap-4 my-auto">
+        
+        <!-- 헤더 영역 -->
+        <header class="flex justify-between items-center">
+            <div class="flex flex-col">
+                <span class="text-xs text-pink-500 font-bold tracking-wider uppercase">Lovely Puzzle Game</span>
+                <h1 class="text-3xl cute-font text-purple-900 flex items-center gap-1">
+                    🧩 하트 스도쿠
+                </h1>
+            </div>
+            <!-- 하트 체력바 -->
+            <div class="bg-pink-100 px-3 py-1.5 rounded-full border-2 border-pink-300 shadow-sm flex items-center gap-1">
+                <span id="lives-display" class="text-lg tracking-wider transition-all duration-300">❤️ ❤️ ❤️</span>
+            </div>
+        </header>
+
+        <!-- 난이도 및 컨트롤 영역 -->
+        <section class="flex flex-wrap justify-between gap-2 bg-purple-50 p-2 rounded-2xl border-2 border-purple-100">
+            <div class="flex gap-1">
+                <button onclick="changeDifficulty('easy')" id="btn-easy" class="px-3 py-1.5 rounded-xl cute-font text-sm font-bold transition-all duration-200 shadow-sm active:scale-95 bg-emerald-400 text-white ring-2 ring-emerald-300">
+                    쉬움 🐣
+                </button>
+                <button onclick="changeDifficulty('medium')" id="btn-medium" class="px-3 py-1.5 rounded-xl cute-font text-sm font-bold transition-all duration-200 shadow-sm active:scale-95 bg-slate-200 text-slate-600">
+                    보통 🐰
+                </button>
+                <button onclick="changeDifficulty('hard')" id="btn-hard" class="px-3 py-1.5 rounded-xl cute-font text-sm font-bold transition-all duration-200 shadow-sm active:scale-95 bg-slate-200 text-slate-600">
+                    매우매우 🔥
+                </button>
+            </div>
+            
+            <button onclick="initGame()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl cute-font text-sm font-bold transition-all shadow-md hover:shadow-indigo-200 flex items-center gap-1 active:scale-95">
+                🔄 새 게임
+            </button>
+        </section>
+
+        <!-- 스도쿠 보드 판 -->
+        <section class="w-full flex justify-center">
+            <div class="w-full max-w-[360px] md:max-w-[380px] bg-purple-900 p-1.5 rounded-2xl shadow-xl">
+                <div id="board-container" class="grid grid-cols-9 sudoku-grid bg-white rounded-lg overflow-hidden gap-[1px]">
+                    <!-- JS로 동적으로 81개 셀 삽입 -->
+                </div>
+            </div>
+        </section>
+
+        <!-- 결과 피드백 메세지 박스 -->
+        <section id="message-box" class="h-12 flex items-center justify-center text-center px-4 rounded-xl font-bold transition-all duration-300">
+            <!-- 상태 메세지가 들어갑니다 -->
+        </section>
+
+        <!-- 하단 키패드 및 채점 버튼 -->
+        <section class="flex flex-col gap-3">
+            <!-- 숫자 키패드 (1~9 + 지우기) -->
+            <div class="grid grid-cols-5 gap-2">
+                <button onclick="pressNumber(1)" class="py-3 bg-indigo-50 hover:bg-indigo-100 border-2 border-indigo-200 rounded-xl font-extrabold text-xl text-indigo-900 shadow-sm active:scale-95 transition-all cute-font">1</button>
+                <button onclick="pressNumber(2)" class="py-3 bg-indigo-50 hover:bg-indigo-100 border-2 border-indigo-200 rounded-xl font-extrabold text-xl text-indigo-900 shadow-sm active:scale-95 transition-all cute-font">2</button>
+                <button onclick="pressNumber(3)" class="py-3 bg-indigo-50 hover:bg-indigo-100 border-2 border-indigo-200 rounded-xl font-extrabold text-xl text-indigo-900 shadow-sm active:scale-95 transition-all cute-font">3</button>
+                <button onclick="pressNumber(4)" class="py-3 bg-indigo-50 hover:bg-indigo-100 border-2 border-indigo-200 rounded-xl font-extrabold text-xl text-indigo-900 shadow-sm active:scale-95 transition-all cute-font">4</button>
+                <button onclick="pressNumber(5)" class="py-3 bg-indigo-50 hover:bg-indigo-100 border-2 border-indigo-200 rounded-xl font-extrabold text-xl text-indigo-900 shadow-sm active:scale-95 transition-all cute-font">5</button>
+                <button onclick="pressNumber(6)" class="py-3 bg-indigo-50 hover:bg-indigo-100 border-2 border-indigo-200 rounded-xl font-extrabold text-xl text-indigo-900 shadow-sm active:scale-95 transition-all cute-font">6</button>
+                <button onclick="pressNumber(7)" class="py-3 bg-indigo-50 hover:bg-indigo-100 border-2 border-indigo-200 rounded-xl font-extrabold text-xl text-indigo-900 shadow-sm active:scale-95 transition-all cute-font">7</button>
+                <button onclick="pressNumber(8)" class="py-3 bg-indigo-50 hover:bg-indigo-100 border-2 border-indigo-200 rounded-xl font-extrabold text-xl text-indigo-900 shadow-sm active:scale-95 transition-all cute-font">8</button>
+                <button onclick="pressNumber(9)" class="py-3 bg-indigo-50 hover:bg-indigo-100 border-2 border-indigo-200 rounded-xl font-extrabold text-xl text-indigo-900 shadow-sm active:scale-95 transition-all cute-font">9</button>
+                <button onclick="pressNumber(0)" class="py-3 bg-rose-100 hover:bg-rose-200 border-2 border-rose-300 rounded-xl font-bold text-sm text-rose-700 shadow-sm active:scale-95 transition-all cute-font flex items-center justify-center">지우기 🧹</button>
+            </div>
+
+            <!-- 대형 채점하기 버튼 -->
+            <button onclick="checkFinalResult()" id="btn-check" class="w-full py-4 bg-pink-500 hover:bg-pink-600 text-white rounded-2xl cute-font text-lg font-bold shadow-lg hover:shadow-pink-300 active:scale-[0.98] transition-all flex items-center justify-center gap-2">
+                💖 두근두근 정답 확인하기 🔍
+            </button>
+        </section>
+
+    </main>
+
+    <!-- 안내 발자국 -->
+    <footer class="text-xs text-purple-900/60 font-medium text-center mt-4 mb-2 z-10 select-none">
+        마우스 클릭 또는 키보드 방향키와 숫자키(1~9)를 사용해 편리하게 플레이할 수 있어요!
+    </footer>
+
+    <script>
+        // --- 사운드 효과음 신디사이저 (Web Audio API) ---
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playSound(type) {
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            const now = audioCtx.currentTime;
+
+            if (type === 'click') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(300, now);
+                osc.frequency.exponentialRampToValueAtTime(600, now + 0.08);
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + 0.08);
+                osc.start(now);
+                osc.stop(now + 0.08);
+            } else if (type === 'erase') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(400, now);
+                osc.frequency.exponentialRampToValueAtTime(150, now + 0.15);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + 0.15);
+                osc.start(now);
+                osc.stop(now + 0.15);
+            } else if (type === 'success') {
+                osc.type = 'sine';
+                const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+                notes.forEach((freq, idx) => {
+                    const o = audioCtx.createOscillator();
+                    const g = audioCtx.createGain();
+                    o.connect(g);
+                    g.connect(audioCtx.destination);
+                    o.type = 'triangle';
+                    o.frequency.setValueAtTime(freq, now + idx * 0.1);
+                    g.gain.setValueAtTime(0.15, now + idx * 0.1);
+                    g.gain.linearRampToValueAtTime(0.01, now + idx * 0.1 + 0.3);
+                    o.start(now + idx * 0.1);
+                    o.stop(now + idx * 0.1 + 0.4);
+                });
+            } else if (type === 'wrong') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(220, now);
+                osc.frequency.linearRampToValueAtTime(110, now + 0.3);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + 0.3);
+                osc.start(now);
+                osc.stop(now + 0.3);
+            } else if (type === 'gameover') {
+                osc.type = 'sawtooth';
+                const o1 = audioCtx.createOscillator();
+                const g1 = audioCtx.createGain();
+                o1.connect(g1); g1.connect(audioCtx.destination);
+                o1.frequency.setValueAtTime(220, now);
+                o1.frequency.setValueAtTime(196, now + 0.25);
+                o1.frequency.setValueAtTime(146.83, now + 0.5);
+                g1.gain.setValueAtTime(0.2, now);
+                g1.gain.linearRampToValueAtTime(0.01, now + 0.9);
+                o1.start(now);
+                o1.stop(now + 1.0);
+            }
+        }
+
+        // --- 게임 내부 변수 ---
+        let difficulty = 'easy'; 
+        let solution = [];
+        let boardState = [];
+        let initialMask = [];
+        let selectedRow = -1;
+        let selectedCol = -1;
+        
+        let lives = 3;
+        let isCheckedMode = false; 
+        let isGameOver = false;
+
+        const baseGrid = [
+            [5,3,4,6,7,8,9,1,2], [6,7,2,1,9,5,3,4,8], [1,9,8,3,4,2,5,6,7],
+            [8,5,9,7,6,1,4,2,3], [4,2,6,8,5,3,7,9,1], [7,1,3,9,2,4,8,5,6],
+            [9,6,1,5,3,7,2,8,4], [2,8,7,4,1,9,6,3,5], [3,4,5,2,8,6,1,7,9]
+        ];
+
+        // --- 배경 둥둥 하트 생성기 ---
+        function createBackgroundHearts() {
+            const container = document.getElementById('bg-hearts-layer');
+            container.innerHTML = '';
+            const heartIcons = ['❤️', '💖', '💘', '💕', '💗'];
+            for (let i = 0; i < 15; i++) {
+                const heart = document.createElement('div');
+                heart.className = 'floating-heart';
+                heart.innerText = heartIcons[Math.floor(Math.random() * heartIcons.length)];
+                heart.style.left = `${Math.random() * 100}vw`;
+                heart.style.fontSize = `${Math.random() * 1.5 + 1}rem`;
+                heart.style.animationDelay = `${Math.random() * 12}s`;
+                heart.style.animationDuration = `${Math.random() * 8 + 8}s`;
+                container.appendChild(heart);
+            }
+        }
+
+        // --- 폭죽 하트 연출 효과 ---
+        function triggerHeartExplosion() {
+            const container = document.getElementById('particle-container');
+            const emojis = ['❤️', '💖', '💗', '⭐', '✨', '🎈'];
+            
+            for (let i = 0; i < 40; i++) {
+                const particle = document.createElement('div');
+                particle.innerText = emojis[Math.floor(Math.random() * emojis.length)];
+                particle.style.position = 'absolute';
+                particle.style.left = '50%';
+                particle.style.top = '50%';
+                particle.style.fontSize = `${Math.random() * 1.5 + 1}rem`;
+                particle.style.pointerEvents = 'none';
+                particle.style.transition = 'all 1.5s cubic-bezier(0.1, 0.8, 0.3, 1)';
+                
+                container.appendChild(particle);
+
+                const angle = Math.random() * Math.PI * 2;
+                const distance = Math.random() * 200 + 100;
+                const x = Math.cos(angle) * distance;
+                const y = Math.sin(angle) * distance;
+
+                requestAnimationFrame(() => {
+                    particle.style.transform = `translate(${x}px, ${y}px) scale(0) rotate(${Math.random() * 360}deg)`;
+                    particle.style.opacity = '0';
+                });
+
+                setTimeout(() => {
+                    particle.remove();
+                }, 1600);
+            }
+        }
+
+        // --- 초기화 및 시작 ---
+        function initGame() {
+            const msgBox = document.getElementById('message-box');
+            msgBox.innerHTML = '';
+            msgBox.className = "h-12 flex items-center justify-center text-center px-4 rounded-xl font-bold transition-all duration-300 bg-purple-50 text-purple-700";
+            msgBox.innerText = "비어있는 칸을 눌러 채워보세요! 화이팅! ✊";
+
+            selectedRow = -1;
+            selectedCol = -1;
+            isCheckedMode = false;
+            isGameOver = false;
+            lives = 3;
+            
+            updateLivesDisplay();
+            generateSudoku();
+            renderBoard();
+        }
+
+        function updateLivesDisplay() {
+            const display = document.getElementById('lives-display');
+            display.innerHTML = '❤️ '.repeat(lives) + '🖤 '.repeat(3 - lives);
+        }
+
+        // --- 스도쿠 생성 (랜덤화) ---
+        function generateSudoku() {
+            solution = JSON.parse(JSON.stringify(baseGrid));
+            
+            const numMap = shuffleArray([1,2,3,4,5,6,7,8,9]);
+            for (let r = 0; r < 9; r++) {
+                for (let c = 0; c < 9; c++) {
+                    solution[r][c] = numMap[solution[r][c] - 1];
+                }
+            }
+
+            boardState = JSON.parse(JSON.stringify(solution));
+            initialMask = Array.from({length: 9}, () => Array.from({length: 9}, () => true));
+
+            let eraseCount = 20; 
+            if (difficulty === 'medium') eraseCount = 35;
+            if (difficulty === 'hard') eraseCount = 50;
+
+            let erased = 0;
+            while (erased < eraseCount) {
+                let r = Math.floor(Math.random() * 9);
+                let c = Math.floor(Math.random() * 9);
+                if (initialMask[r][c]) {
+                    initialMask[r][c] = false;
+                    boardState[r][c] = 0;
+                    erased++;
+                }
+            }
+        }
+
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        // --- 렌더링 함수 ---
+        function renderBoard() {
+            const container = document.getElementById('board-container');
+            container.innerHTML = '';
+
+            for (let r = 0; r < 9; r++) {
+                for (let c = 0; c < 9; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'sudoku-cell flex items-center justify-center font-extrabold text-lg md:text-xl cursor-pointer bg-white text-center border-[0.5px] border-purple-200 select-none';
+                    
+                    if (c === 2 || c === 5) cell.classList.add('border-r-thick');
+                    if (r === 2 || r === 5) cell.classList.add('border-b-thick');
+
+                    if (initialMask[r][c]) {
+                        cell.classList.add('bg-purple-100/70', 'text-purple-950');
+                        cell.innerText = boardState[r][c];
+                    } else {
+                        if (boardState[r][c] !== 0) {
+                            cell.innerText = boardState[r][c];
+                            
+                            if (isCheckedMode) {
+                                if (boardState[r][c] === solution[r][c]) {
+                                    cell.classList.add('bg-emerald-50', 'text-emerald-600', 'pop-effect'); 
+                                } else {
+                                    cell.classList.add('bg-rose-100', 'text-rose-600', 'pop-effect'); 
+                                }
+                            } else {
+                                cell.classList.add('text-indigo-600', 'bg-indigo-50/20');
+                            }
+                        } else {
+                            cell.innerHTML = `<span class="text-xs text-pink-200/50">❤</span>`;
+                        }
+
+                        if (!isGameOver) {
+                            cell.addEventListener('click', () => selectCell(r, c));
+                        }
+                    }
+
+                    if (r === selectedRow && c === selectedCol && !isGameOver) {
+                        cell.classList.add('selected-cell');
+                    }
+
+                    container.appendChild(cell);
+                }
+            }
+        }
+
+        // --- 상호작용 메커니즘 ---
+        function selectCell(r, c) {
+            if (initialMask[r][c] || isGameOver) return;
+            selectedRow = r;
+            selectedCol = c;
+            playSound('click');
+            renderBoard();
+        }
+
+        function pressNumber(num) {
+            if (selectedRow === -1 || selectedCol === -1 || isGameOver) return;
+            
+            isCheckedMode = false; 
+            const msgBox = document.getElementById('message-box');
+            msgBox.innerHTML = "열심히 빈칸을 채우고 있어요! 계속해볼까요? 😉";
+            msgBox.className = "h-12 flex items-center justify-center text-center px-4 rounded-xl font-bold transition-all duration-300 bg-purple-50 text-purple-700";
+
+            if (num === 0) {
+                playSound('erase');
+            } else {
+                playSound('click');
+            }
+
+            boardState[selectedRow][selectedCol] = num;
+            renderBoard();
+        }
+
+        // --- 정답 최종 및 중간 평가하기 ---
+        function checkFinalResult() {
+            if (isGameOver) return;
+
+            isCheckedMode = true;
+            let hasWrong = false;
+            let hasEmpty = false;
+            let filledCount = 0; // 유저가 입력한 숫자의 개수
+
+            for (let r = 0; r < 9; r++) {
+                for (let c = 0; c < 9; c++) {
+                    if (!initialMask[r][c]) {
+                        if (boardState[r][c] === 0) {
+                            hasEmpty = true;
+                        } else {
+                            filledCount++;
+                            if (boardState[r][c] !== solution[r][c]) {
+                                hasWrong = true;
+                            }
+                        }
+                    }
+                }
+            }
+
+            const msgBox = document.getElementById('message-box');
+
+            if (filledCount === 0) {
+                // 아예 칸을 안 채우고 확인한 경우
+                playSound('wrong');
+                msgBox.innerHTML = "✏️ 아직 숫자를 하나도 채우지 않았어요! 빈칸을 채우고 확인해 보세요!";
+                msgBox.className = "h-12 flex items-center justify-center text-center px-4 rounded-xl font-bold transition-all duration-300 bg-amber-100 text-amber-700 border-2 border-amber-300";
+                isCheckedMode = false; 
+            } else if (!hasWrong && !hasEmpty) {
+                // 모두 다 채웠고 정답일 때 -> 게임 클리어!
+                playSound('success');
+                triggerHeartExplosion();
+                msgBox.innerHTML = "🎉 대단해요! 완벽하게 성공했습니다! 최고최고! 🎉";
+                msgBox.className = "h-12 flex items-center justify-center text-center px-4 rounded-xl font-bold transition-all duration-300 bg-emerald-100 text-emerald-800 border-2 border-emerald-300 pop-effect";
+                isGameOver = true;
+            } else if (!hasWrong && hasEmpty) {
+                // 일부만 채웠으나 지금까지 적은 모든 게 정답일 때 -> 하트 유지!
+                playSound('success');
+                msgBox.innerHTML = `✨ 훌륭해요! 지금까지 채운 ${filledCount}개 숫자는 모두 정답입니다! (하트 보존 ❤️)`;
+                msgBox.className = "h-12 flex items-center justify-center text-center px-4 rounded-xl font-bold transition-all duration-300 bg-teal-100 text-teal-800 border-2 border-teal-300 pop-effect";
+                // isCheckedMode를 true로 유지하여 정답으로 판단된 것들이 초록색으로 활성화되도록 합니다.
+            } else if (hasWrong) {
+                // 하나라도 오답이 포함되었을 때 -> 하트 차감!
+                lives--;
+                updateLivesDisplay();
+
+                if (lives <= 0) {
+                    playSound('gameover');
+                    msgBox.innerHTML = "💀 하트를 모두 잃었어요! [새 게임]으로 다시 도전해봐요!";
+                    msgBox.className = "h-12 flex items-center justify-center text-center px-4 rounded-xl font-bold transition-all duration-300 bg-slate-800 text-white border-2 border-slate-600";
+                    isGameOver = true;
+                    selectedRow = -1;
+                    selectedCol = -1;
+                } else {
+                    playSound('wrong');
+                    msgBox.innerHTML = `⚠️ 아하! 틀린 곳이 있네요! 남은 하트가 줄어들었어요. (${lives}개 남음)`;
+                    msgBox.className = "h-12 flex items-center justify-center text-center px-4 rounded-xl font-bold transition-all duration-300 bg-rose-100 text-rose-700 border-2 border-rose-300 pop-effect";
+                }
+            }
+
+            renderBoard();
+        }
+
+        // --- 난이도 제어기 ---
+        function changeDifficulty(diff) {
+            playSound('click');
+            difficulty = diff;
+            
+            ['easy', 'medium', 'hard'].forEach(d => {
+                const btn = document.getElementById(`btn-${d}`);
+                btn.className = "px-3 py-1.5 rounded-xl cute-font text-sm font-bold transition-all duration-200 shadow-sm active:scale-95 bg-slate-200 text-slate-600";
+            });
+
+            const activeBtn = document.getElementById(`btn-${diff}`);
+            if (diff === 'easy') {
+                activeBtn.className = "px-3 py-1.5 rounded-xl cute-font text-sm font-bold transition-all duration-200 shadow-sm active:scale-95 bg-emerald-400 text-white ring-2 ring-emerald-300";
+            } else if (diff === 'medium') {
+                activeBtn.className = "px-3 py-1.5 rounded-xl cute-font text-sm font-bold transition-all duration-200 shadow-sm active:scale-95 bg-amber-400 text-white ring-2 ring-amber-300";
+            } else if (diff === 'hard') {
+                activeBtn.className = "px-3 py-1.5 rounded-xl cute-font text-sm font-bold transition-all duration-200 shadow-sm active:scale-95 bg-rose-500 text-white ring-2 ring-rose-400";
+            }
+
+            initGame();
+        }
+
+        // --- 키보드 조작 지원 ---
+        window.addEventListener('keydown', (e) => {
+            if (isGameOver) return;
+
+            if (e.key >= '1' && e.key <= '9') {
+                pressNumber(parseInt(e.key));
+            }
+            if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') {
+                pressNumber(0);
+            }
+
+            if (selectedRow === -1 || selectedCol === -1) {
+                if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+                    selectedRow = 0;
+                    selectedCol = 0;
+                    renderBoard();
+                }
+                return;
+            }
+
+            let newRow = selectedRow;
+            let newCol = selectedCol;
+
+            if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                newRow = Math.max(0, selectedRow - 1);
+            } else if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                newRow = Math.min(9 - 1, selectedRow + 1);
+            } else if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                newCol = Math.max(0, selectedCol - 1);
+            } else if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                newCol = Math.min(9 - 1, selectedCol + 1);
+            }
+
+            if ((newRow !== selectedRow || newCol !== selectedCol) && !initialMask[newRow][newCol]) {
+                selectedRow = newRow;
+                selectedCol = newCol;
+                playSound('click');
+                renderBoard();
+            }
+        });
+
+        // 시작 구동
+        window.onload = function() {
+            createBackgroundHearts();
+            initGame();
+        };
+    </script>
+</body>
+</html>
